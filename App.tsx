@@ -16,7 +16,7 @@ import { Header } from './src/components/Header';
 import { CustomTabBar, TabType } from './src/components/CustomTabBar';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { ReadingEntryScreen } from './src/screens/ReadingEntryScreen';
-import { HistoryScreen } from './src/screens/HistoryScreen';
+import { HistoryScreen, HistoryTab } from './src/screens/HistoryScreen';
 import { TariffsScreen } from './src/screens/TariffsScreen';
 import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -38,6 +38,8 @@ const MainNavigator: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [selectedMeterForEntry, setSelectedMeterForEntry] = useState<string | undefined>(undefined);
   const [showSettings, setShowSettings] = useState(false);
+  // С главного экрана журнал можно открыть сразу на платежах
+  const [historyTab, setHistoryTab] = useState<HistoryTab>('readings');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   // Пока открыта клавиатура, нижняя панель прячется и отдает место полям ввода
@@ -128,8 +130,17 @@ const MainNavigator: React.FC = () => {
               {activeTab === 'dashboard' && (
                 <DashboardScreen
                   onNavigateToEntry={handleOpenEntryWithMeter}
-                  onNavigateToHistory={() => setActiveTab('history')}
+                  onNavigateToHistory={() => {
+                    setHistoryTab('readings');
+                    setActiveTab('history');
+                  }}
                   onNavigateToTariffs={() => setActiveTab('tariffs')}
+                  onOpenPayments={() => {
+                    setHistoryTab('payments');
+                    setActiveTab('history');
+                  }}
+                  onOpenReports={() => setActiveTab('reports')}
+                  onOpenAnalytics={() => setActiveTab('analytics')}
                 />
               )}
 
@@ -148,7 +159,11 @@ const MainNavigator: React.FC = () => {
               )}
 
               {activeTab === 'history' && (
-                <HistoryScreen onOpenReports={() => setActiveTab('reports')} />
+                <HistoryScreen
+                  key={historyTab}
+                  initialTab={historyTab}
+                  onOpenReports={() => setActiveTab('reports')}
+                />
               )}
 
               {activeTab === 'tariffs' && <TariffsScreen />}
@@ -168,6 +183,7 @@ const MainNavigator: React.FC = () => {
             activeTab={showSettings ? ('dashboard' as TabType) : activeTab}
             onSelectTab={(tab) => {
               setShowSettings(false);
+              if (tab === 'history') setHistoryTab('readings');
               setActiveTab(tab);
             }}
           />

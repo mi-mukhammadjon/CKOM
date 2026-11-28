@@ -35,13 +35,15 @@ import { KeyboardOverlay } from '../components/KeyboardOverlay';
 import { DateField } from '../components/DateField';
 import { AppModal } from '../components/AppModal';
 
-type HistoryTab = 'readings' | 'payments';
+export type HistoryTab = 'readings' | 'payments';
 
 interface HistoryScreenProps {
   onOpenReports?: () => void;
+  /** Какую вкладку открыть: показания или платежи */
+  initialTab?: HistoryTab;
 }
 
-export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenReports }) => {
+export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenReports, initialTab = 'readings' }) => {
   const {
     theme,
     readings,
@@ -56,7 +58,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenReports }) =
     t,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<HistoryTab>('readings');
+  const [activeTab, setActiveTab] = useState<HistoryTab>(initialTab);
 
   const [editing, setEditing] = useState<ReadingEntry | null>(null);
   const [editReadingInput, setEditReadingInput] = useState('');

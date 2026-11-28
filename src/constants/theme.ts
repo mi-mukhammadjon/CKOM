@@ -1,9 +1,12 @@
 import { TextStyle, ViewStyle } from 'react-native';
 
 /**
- * Дизайн-система СКОМ. Палитра взята из логотипа: темно-синий фон
- * и фирменные цвета ресурсов (свет — янтарный, вода — бирюзовый,
- * горячая вода — коралловый, газ — оранжевый).
+ * Дизайн-система СКОМ.
+ *
+ * Стиль — спокойный «государственный сервис»: светло-серый фон, белые карточки
+ * без рамок с мягкой тенью, один насыщенный синий акцент и крупные понятные
+ * плитки действий. Ресурсы сохраняют свои цвета (свет — янтарный,
+ * вода — бирюзовый, горячая вода — коралловый, газ — оранжевый).
  */
 export interface ThemeColors {
   background: string;
@@ -42,63 +45,63 @@ export interface ThemeColors {
  * На нем фирменные бирюзовый акцент и цвета ресурсов выглядят чище.
  */
 export const DarkTheme: ThemeColors = {
-  background: '#0E0F12',
-  surface: '#0E0F12',
-  surfaceLight: '#1F2228',
-  card: '#17191E',
-  cardHover: '#1F2228',
-  border: '#25282F',
-  borderLight: '#2E323A',
-  text: '#F3F4F6',
-  textSecondary: '#A4A9B3',
-  textMuted: '#6C717C',
-  primary: '#2ED3F0',
-  primaryLight: '#7FE6F7',
-  primaryDark: '#14B3D1',
-  onPrimary: '#0E0F12',
-  success: '#3DDC97',
+  background: '#0E1014',
+  surface: '#0E1014',
+  surfaceLight: '#1E2229',
+  card: '#171A20',
+  cardHover: '#1E2229',
+  border: '#242830',
+  borderLight: '#2E333C',
+  text: '#F2F4F7',
+  textSecondary: '#A3AAB7',
+  textMuted: '#6B7280',
+  primary: '#5B93FF',
+  primaryLight: '#8DB4FF',
+  primaryDark: '#3F7AF0',
+  onPrimary: '#0B1220',
+  success: '#3DD68C',
   warning: '#FFB547',
-  danger: '#FF6B7A',
-  info: '#2ED3F0',
-  tabBarBg: '#17191E',
-  tabBarBorder: '#25282F',
-  badgeBg: 'rgba(46, 211, 240, 0.14)',
-  inputBg: '#121318',
-  inputBorder: '#2E323A',
-  heroBg: '#1C1F26',
+  danger: '#FF6B72',
+  info: '#5B93FF',
+  tabBarBg: '#171A20',
+  tabBarBorder: '#242830',
+  badgeBg: 'rgba(91, 147, 255, 0.14)',
+  inputBg: '#12151A',
+  inputBorder: '#2E333C',
+  heroBg: '#1B3A7A',
   heroText: '#FFFFFF',
-  heroTextMuted: '#C9CDD6',
-  heroChipBg: 'rgba(255, 255, 255, 0.10)',
+  heroTextMuted: 'rgba(255, 255, 255, 0.72)',
+  heroChipBg: 'rgba(255, 255, 255, 0.12)',
 };
 
 export const LightTheme: ThemeColors = {
-  background: '#F3F6FD',
-  surface: '#F3F6FD',
-  surfaceLight: '#E9EEF9',
+  background: '#F2F4F7',
+  surface: '#F2F4F7',
+  surfaceLight: '#EDF0F5',
   card: '#FFFFFF',
-  cardHover: '#F6F8FE',
-  border: '#E2E8F5',
-  borderLight: '#D5DDEF',
-  text: '#0A1A45',
-  textSecondary: '#55638A',
-  textMuted: '#8A96B8',
-  primary: '#0E7CB8',
-  primaryLight: '#3BA3DA',
-  primaryDark: '#0A5F8F',
+  cardHover: '#F7F8FA',
+  border: '#E8EBF0',
+  borderLight: '#DDE2EA',
+  text: '#111827',
+  textSecondary: '#5B6474',
+  textMuted: '#959DAB',
+  primary: '#1E63F0',
+  primaryLight: '#5B8CF5',
+  primaryDark: '#174FC4',
   onPrimary: '#FFFFFF',
   success: '#12A06A',
-  warning: '#D98A00',
-  danger: '#E0475A',
-  info: '#0E7CB8',
+  warning: '#D97706',
+  danger: '#E5484D',
+  info: '#1E63F0',
   tabBarBg: '#FFFFFF',
-  tabBarBorder: '#E2E8F5',
-  badgeBg: 'rgba(14, 124, 184, 0.10)',
+  tabBarBorder: '#E8EBF0',
+  badgeBg: 'rgba(30, 99, 240, 0.08)',
   inputBg: '#FFFFFF',
-  inputBorder: '#D5DDEF',
-  heroBg: '#0B2A6B',
+  inputBorder: '#DDE2EA',
+  heroBg: '#1E63F0',
   heroText: '#FFFFFF',
-  heroTextMuted: '#D4DCF6',
-  heroChipBg: 'rgba(255, 255, 255, 0.12)',
+  heroTextMuted: 'rgba(255, 255, 255, 0.78)',
+  heroChipBg: 'rgba(255, 255, 255, 0.16)',
 };
 
 /** Текст и иконки поверх ярких цветов (белая кнопка, янтарь, цвета ресурсов) */
@@ -107,10 +110,23 @@ export const INK_ON_BRIGHT = '#111317';
 /** Затемнение под модальными окнами */
 export const OVERLAY_BG = 'rgba(0, 0, 0, 0.4)';
 
-/** Свечение главной карточки (радиальные градиенты из логотипа) */
+/**
+ * Фон главной карточки: синий градиент с мягким световым пятном.
+ * Поверх heroBg, который остается запасным цветом.
+ */
 export const HERO_GLOW =
-  'radial-gradient(circle at 100% 0%, rgba(155, 107, 255, 0.55) 0%, rgba(155, 107, 255, 0) 55%), ' +
-  'radial-gradient(circle at 0% 100%, rgba(46, 211, 240, 0.45) 0%, rgba(46, 211, 240, 0) 60%)';
+  'radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 45%), ' +
+  'linear-gradient(135deg, rgba(64, 132, 255, 1) 0%, rgba(24, 82, 214, 1) 100%)';
+
+export const HERO_GLOW_DARK =
+  'radial-gradient(circle at 100% 0%, rgba(120, 170, 255, 0.25) 0%, rgba(120, 170, 255, 0) 50%), ' +
+  'linear-gradient(135deg, rgba(36, 76, 160, 1) 0%, rgba(20, 44, 100, 1) 100%)';
+
+/**
+ * Мягкая тень белых карточек. В светлой теме карточки отделяются от фона
+ * тенью, а не рамкой; в темной теме тень не видна — там работает цвет карточки.
+ */
+export const CARD_SHADOW = '0px 2px 12px rgba(16, 24, 40, 0.06)';
 
 /** Начертания шрифта Onest: кириллица и узбекская латиница */
 export const font = {

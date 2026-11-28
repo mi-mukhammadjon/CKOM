@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
-import { font, fontSize, radius } from '../constants/theme';
+import { font, fontSize } from '../constants/theme';
 
 export type TabType = 'dashboard' | 'entry' | 'history' | 'tariffs' | 'analytics' | 'reports';
 
@@ -26,12 +26,7 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({ activeTab, onSelectT
   ];
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: theme.tabBarBg, borderColor: theme.tabBarBorder },
-      ]}
-    >
+    <View style={[styles.container, { backgroundColor: theme.tabBarBg, borderTopColor: theme.tabBarBorder }]}>
       {tabs.map(tab => {
         const isActive = activeTab === tab.id;
 
@@ -44,14 +39,14 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({ activeTab, onSelectT
               activeOpacity={0.85}
               accessibilityLabel={tab.label}
             >
-              <View style={[styles.plus, { backgroundColor: theme.primary }]}>
-                <Ionicons name="add" size={28} color={theme.onPrimary} />
+              <View style={[styles.plus, { backgroundColor: theme.primary, borderColor: theme.tabBarBg }]}>
+                <Ionicons name="add" size={30} color={theme.onPrimary} />
               </View>
             </TouchableOpacity>
           );
         }
 
-        const color = isActive ? theme.text : theme.textMuted;
+        const color = isActive ? theme.primary : theme.textMuted;
         return (
           <TouchableOpacity
             key={tab.id}
@@ -59,7 +54,8 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({ activeTab, onSelectT
             onPress={() => onSelectTab(tab.id)}
             activeOpacity={0.7}
           >
-            <Ionicons name={isActive ? tab.iconActive : tab.icon} size={22} color={color} />
+            <View style={[styles.indicator, isActive && { backgroundColor: theme.primary }]} />
+            <Ionicons name={isActive ? tab.iconActive : tab.icon} size={23} color={color} />
             <Text
               style={[styles.tabLabel, { color, fontFamily: isActive ? font.bold : font.medium }]}
               numberOfLines={1}
@@ -76,31 +72,37 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({ activeTab, onSelectT
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 12,
-    marginBottom: 10,
-    paddingVertical: 8,
+    alignItems: 'flex-end',
+    paddingTop: 0,
+    paddingBottom: 8,
     paddingHorizontal: 4,
-    borderRadius: radius.xxl,
-    borderWidth: 1,
-    elevation: 8,
-    shadowColor: '#020A24',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     gap: 3,
   },
+  // Полоска над активной вкладкой
+  indicator: {
+    width: 28,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    marginBottom: 7,
+  },
+  // Центральная кнопка приподнята над панелью
   plus: {
-    width: 50,
-    height: 50,
-    borderRadius: radius.lg,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: -20,
+    marginBottom: 6,
+    boxShadow: '0px 6px 14px rgba(30, 99, 240, 0.35)',
   },
   tabLabel: {
     fontSize: fontSize.xs,
