@@ -9,18 +9,27 @@ import {
   getCurrentMonthKey,
   getMonthTitle,
 } from '../utils/calculator';
-import { HERO_GLOW, button, buttonText, font, fontSize, radius, INK_ON_BRIGHT } from '../constants/theme';
+import { HERO_GLOW, HERO_GLOW_DARK, button, buttonText, font, fontSize, radius } from '../constants/theme';
 
 interface QuickStatsProps {
   onEnterReading: () => void;
 }
 
+interface HeroStat {
+  key: string;
+  label: string;
+  value: string;
+  /** Значение требует внимания (рост расходов, долг) */
+  alert?: boolean;
+}
+
 /**
- * Главная карточка экрана: сумма начислений за текущий месяц,
- * динамика к прошлому месяцу, срок сдачи и состояние оплаты.
+ * Главная карточка: сумма за текущий месяц и три показателя под ней —
+ * динамика, сколько счетчиков сдано, сколько осталось оплатить.
+ * Показатели стоят в колонках с подписями, а не россыпью ярлыков.
  */
 export const QuickStats: React.FC<QuickStatsProps> = ({ onEnterReading }) => {
-  const { theme, readings, payments, settings, meters, t } = useApp();
+  const { theme, isDark, readings, payments, settings, meters, t } = useApp();
 
   // Период — всегда календарный текущий месяц, а не последний месяц с данными
   const currentMonthKey = getCurrentMonthKey();
@@ -29,13 +38,6 @@ export const QuickStats: React.FC<QuickStatsProps> = ({ onEnterReading }) => {
   const previousMonth = summaries.find(s => s.monthKey < currentMonthKey);
   const balance = calculateMonthBalance(currentMonthKey, readings, payments);
   const totalCost = currentMonth ? currentMonth.totalCost : 0;
-
-  let diffPercentage: number | null = null;
-  if (currentMonth && previousMonth && previousMonth.totalCost > 0) {
-    diffPercentage = Math.round(
-      ((currentMonth.totalCost - previousMonth.totalCost) / previousMonth.totalCost) * 100
-    );
-  }
 
   // Сколько счетчиков объекта уже сданы в этом месяце (считаем счетчики, а не записи)
   const enteredMetersCount = new Set(
@@ -46,77 +48,63 @@ export const QuickStats: React.FC<QuickStatsProps> = ({ onEnterReading }) => {
 
   const reminderDay = settings.reminderDay || 25;
   const daysUntilDeadline = reminderDay - new Date().getDate();
+  const showDeadline = totalMeters > 0 && !isAllSubmitted && daysUntilDeadline >= 0;
 
-  const chips: { key: string; text: string; tone: 'neutral' | 'good' | 'warn' | 'bad' }[] = [];
-
-  if (diffPercentage !== null) {
-    chips.push({
+  const stats: HeroStat[] = [];
+  if (currentMonth && previousMonth && previousMonth.totalCost > 0) {
+    const diff = Math.round(((currentMonth.totalCost - previousMonth.totalCost) / previousMonth.totalCost) * 100);
+    stats.push({
       key: 'diff',
-      text: t('stats.vsPrev', {
-        value: `${diffPercentage > 0 ? '↑' : '↓'} ${Math.abs(diffPercentage)}%`,
-      }),
-      tone: diffPercentage > 0 ? 'bad' : 'good',
+      label: t('stats.vsPrevLabel'),
+      value: `${diff > 0 ? '↑' : diff < 0 ? '↓' : ''} ${Math.abs(diff)}%`.trim(),
+      alert: diff > 0,
     });
   }
-
   if (totalMeters > 0) {
-    if (isAllSubmitted) {
-      chips.push({ key: 'status', text: t('stats.allDone'), tone: 'good' });
-    } else {
-      chips.push({
-        key: 'status',
-        text: t('stats.progressShort', { entered: enteredMetersCount, total: totalMeters }),
-        tone: 'neutral',
-      });
-      if (daysUntilDeadline >= 0) {
-        chips.push({
-          key: 'deadline',
-          text:
-            daysUntilDeadline === 0
-              ? t('stats.deadlineTodayShort')
-              : t('stats.deadlineShort', { day: reminderDay }),
-          tone: 'warn',
-        });
-      }
-    }
+    stats.push({
+      key: 'entered',
+      label: t('stats.enteredLabel'),
+      value: `${Math.min(enteredMetersCount, totalMeters)} / ${totalMeters}`,
+    });
   }
-
-  // Платежный статус показываем только когда уже есть начисления
   if (balance.charged > 0) {
-    if (balance.due > 0) {
-      chips.push({
-        key: 'pay',
-        text: t('stats.due', { amount: `${formatNumber(balance.due)} ${settings.currency}` }),
-        tone: 'bad',
-      });
-    } else if (balance.due < 0) {
-      chips.push({
-        key: 'pay',
-        text: t('stats.overpaid', { amount: `${formatNumber(-balance.due)} ${settings.currency}` }),
-        tone: 'good',
-      });
-    } else {
-      chips.push({ key: 'pay', text: t('stats.settled'), tone: 'good' });
-    }
+    stats.push(
+      balance.due > 0
+        ? { key: 'due', label: t('stats.dueLabel'), value: formatNumber(balance.due), alert: true }
+        : balance.due < 0
+          ? { key: 'due', label: t('stats.overpaidLabel'), value: formatNumber(-balance.due) }
+          : { key: 'due', label: t('stats.paidLabel'), value: '✓' }
+    );
   }
-
-  const chipColors = {
-    neutral: { bg: theme.heroChipBg, fg: theme.heroText },
-    good: { bg: 'rgba(61, 220, 151, 0.18)', fg: '#BDF5DB' },
-    warn: { bg: 'rgba(255, 181, 71, 0.2)', fg: '#FFE2B0' },
-    bad: { bg: 'rgba(255, 107, 122, 0.2)', fg: '#FFD0D5' },
-  };
 
   return (
     <View
       style={[
         styles.container,
-        { backgroundColor: theme.heroBg, experimental_backgroundImage: HERO_GLOW },
+        { backgroundColor: theme.heroBg, experimental_backgroundImage: isDark ? HERO_GLOW_DARK : HERO_GLOW },
       ]}
     >
-      <Text style={[styles.label, { color: theme.heroTextMuted }]}>
-        {t('stats.heroLabel', { month: getMonthTitle(currentMonthKey, t) })}
-      </Text>
+      <View style={styles.topRow}>
+        <Text style={[styles.label, { color: theme.heroTextMuted }]} numberOfLines={1}>
+          {t('stats.heroLabel', { month: getMonthTitle(currentMonthKey, t) })}
+        </Text>
+        {showDeadline && (
+          <View style={[styles.deadline, { backgroundColor: theme.heroChipBg }]}>
+            <Ionicons name="time-outline" size={13} color={theme.heroText} />
+            <Text style={[styles.deadlineText, { color: theme.heroText }]}>
+              {daysUntilDeadline === 0
+                ? t('stats.deadlineTodayShort')
+                : t('stats.deadlineShort', { day: reminderDay })}
+            </Text>
+          </View>
+        )}
+        {isAllSubmitted && (
+          <View style={[styles.deadline, { backgroundColor: theme.heroChipBg }]}>
+            <Ionicons name="checkmark-circle" size={13} color={theme.heroText} />
+            <Text style={[styles.deadlineText, { color: theme.heroText }]}>{t('stats.allDone')}</Text>
+          </View>
+        )}
+      </View>
 
       <View style={styles.sumRow}>
         <Text style={[styles.sum, { color: theme.heroText }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -127,7 +115,7 @@ export const QuickStats: React.FC<QuickStatsProps> = ({ onEnterReading }) => {
 
       {/* Структура затрат по ресурсам */}
       {totalCost > 0 && currentMonth && (
-        <View style={styles.breakdown}>
+        <View style={[styles.breakdown, { backgroundColor: theme.heroChipBg }]}>
           {meters.map(m => {
             const cost = currentMonth.byMeter[m.type]?.cost || 0;
             if (cost <= 0) return null;
@@ -136,44 +124,77 @@ export const QuickStats: React.FC<QuickStatsProps> = ({ onEnterReading }) => {
         </View>
       )}
 
-      {chips.length > 0 && (
-        <View style={styles.chips}>
-          {chips.map(chip => (
-            <View key={chip.key} style={[styles.chip, { backgroundColor: chipColors[chip.tone].bg }]}>
-              <Text style={[styles.chipText, { color: chipColors[chip.tone].fg }]}>{chip.text}</Text>
-            </View>
+      {stats.length > 0 && (
+        <View style={[styles.stats, { backgroundColor: theme.heroChipBg }]}>
+          {stats.map((stat, index) => (
+            <React.Fragment key={stat.key}>
+              {index > 0 && <View style={styles.statDivider} />}
+              <View style={styles.stat}>
+                <Text style={[styles.statLabel, { color: theme.heroTextMuted }]} numberOfLines={1}>
+                  {stat.label}
+                </Text>
+                <Text
+                  style={[styles.statValue, { color: stat.alert ? HERO_ALERT : theme.heroText }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {stat.value}
+                </Text>
+              </View>
+            </React.Fragment>
           ))}
         </View>
       )}
 
-      <TouchableOpacity
-        style={[styles.cta, { backgroundColor: '#FFFFFF' }]}
-        onPress={onEnterReading}
-        activeOpacity={0.85}
-      >
-        <Ionicons name="add" size={20} color={INK_ON_BRIGHT} />
-        <Text style={[styles.ctaText, { color: INK_ON_BRIGHT }]}>{t('entry.title')}</Text>
+      <TouchableOpacity style={styles.cta} onPress={onEnterReading} activeOpacity={0.85}>
+        <Ionicons name="add-circle" size={20} color={HERO_INK} />
+        <Text style={[styles.ctaText, { color: HERO_INK }]}>{t('entry.title')}</Text>
       </TouchableOpacity>
     </View>
   );
 };
 
+/** Текст на белой кнопке внутри синей карточки */
+const HERO_INK = '#1749C2';
+/** Значение, требующее внимания (рост расходов, долг), — теплый цвет на синем фоне */
+const HERO_ALERT = '#FFD27A';
+
 const styles = StyleSheet.create({
   container: {
     borderRadius: radius.xxl,
     padding: 18,
-    gap: 12,
+    gap: 14,
     marginBottom: 20,
     overflow: 'hidden',
   },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   label: {
+    flexShrink: 1,
     fontSize: fontSize.sm,
     fontFamily: font.medium,
+  },
+  deadline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  deadlineText: {
+    fontSize: fontSize.xs,
+    fontFamily: font.semibold,
   },
   sumRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
+    marginTop: -4,
   },
   sum: {
     fontSize: 40,
@@ -193,23 +214,33 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     gap: 2,
   },
-  chips: {
+  stats: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    borderRadius: radius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
   },
-  chip: {
+  stat: {
+    flex: 1,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
   },
-  chipText: {
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+  },
+  statLabel: {
     fontSize: fontSize.xs,
-    fontFamily: font.semibold,
+    fontFamily: font.medium,
+    marginBottom: 3,
+  },
+  statValue: {
+    fontSize: fontSize.md,
+    fontFamily: font.bold,
+    fontVariant: ['tabular-nums'],
   },
   cta: {
-    ...button.md,
-    marginTop: 2,
+    ...button.lg,
+    backgroundColor: '#FFFFFF',
   },
   ctaText: {
     ...buttonText.lg,

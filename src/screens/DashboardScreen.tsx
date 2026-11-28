@@ -3,31 +3,56 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { QuickStats } from '../components/QuickStats';
-import { MeterCard } from '../components/MeterCard';
-import { Meter } from '../types';
-import { formatCurrency, formatNumber, formatDate, getMeterUnitLabel } from '../utils/calculator';
+import { Card, IconTile, SectionHeader, useCardStyle } from '../components/ui';
+import { Meter, ReadingEntry } from '../types';
+import {
+  formatCurrency,
+  formatNumber,
+  formatDate,
+  getCurrentMonthKey,
+  getMeterUnitLabel,
+} from '../utils/calculator';
 import { getMeterIcon, needsInitialReading, resolveMeterName } from '../utils/meters';
 import { InitialReadingsModal } from '../components/InitialReadingsModal';
-import { font, fontSize, radius, button, buttonText, INK_ON_BRIGHT } from '../constants/theme';
+import { font, fontSize, radius } from '../constants/theme';
 
 interface DashboardScreenProps {
   onNavigateToEntry: (selectedMeter?: Meter) => void;
   onNavigateToHistory: () => void;
   onNavigateToTariffs: () => void;
+  onOpenPayments: () => void;
+  onOpenReports: () => void;
+  onOpenAnalytics: () => void;
 }
 
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/**
+ * Главный экран: карточка месяца, плитки основных действий,
+ * список счетчиков со статусом «сдано / не сдано» и последние записи.
+ */
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onNavigateToEntry,
   onNavigateToHistory,
   onNavigateToTariffs,
+  onOpenPayments,
+  onOpenReports,
+  onOpenAnalytics,
 }) => {
   const { theme, meters, readings, settings, activeProperty, t } = useApp();
+  const cardStyle = useCardStyle();
+  const [showInitial, setShowInitial] = useState(false);
 
   // readings из контекста уже отсортированы от свежих к старым
-  const getMeterReadings = (meterId: string) => readings.filter(r => r.meterId === meterId);
-  const recentReadings = readings.slice(0, 4);
-  const [showInitial, setShowInitial] = useState(false);
+  const recentReadings = readings.slice(0, 3);
   const metersWithoutBaseline = meters.filter(m => needsInitialReading(m, readings)).length;
+
+  const services: { key: string; label: string; icon: IconName; color: string; onPress: () => void }[] = [
+    { key: 'payments', label: t('service.payments'), icon: 'wallet-outline', color: '#12A06A', onPress: onOpenPayments },
+    { key: 'reports', label: t('service.reports'), icon: 'document-text-outline', color: '#7C5CFA', onPress: onOpenReports },
+    { key: 'analytics', label: t('service.analytics'), icon: 'stats-chart-outline', color: theme.primary, onPress: onOpenAnalytics },
+    { key: 'tariffs', label: t('service.tariffs'), icon: 'pricetags-outline', color: '#E8833A', onPress: onNavigateToTariffs },
+  ];
 
   return (
     <ScrollView
@@ -37,133 +62,153 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     >
       <QuickStats onEnterReading={() => onNavigateToEntry()} />
 
+      {/* Основные действия — плитки, как в сервисах госуслуг */}
+      <View style={styles.services}>
+        {services.map(service => (
+          <TouchableOpacity
+            key={service.key}
+            style={[styles.service, cardStyle]}
+            onPress={service.onPress}
+            activeOpacity={0.75}
+          >
+            <IconTile icon={service.icon} color={service.color} size={44} />
+            <Text style={[styles.serviceLabel, { color: theme.text }]} numberOfLines={2}>
+              {service.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       {/* Без начальных цифр первый расход посчитался бы от нуля — просим их внести */}
       {metersWithoutBaseline > 0 && (
-        <View style={[styles.initialBanner, { backgroundColor: theme.card, borderColor: theme.warning }]}>
-          <View style={[styles.initialIcon, { backgroundColor: theme.warning + '22' }]}>
-            <Ionicons name="flag-outline" size={20} color={theme.warning} />
-          </View>
-          <View style={styles.initialText}>
-            <Text style={[styles.initialTitle, { color: theme.text }]}>{t('initial.bannerTitle')}</Text>
-            <Text style={[styles.initialSub, { color: theme.textSecondary }]}>
+        <TouchableOpacity
+          style={[styles.notice, { backgroundColor: theme.warning + '14' }]}
+          onPress={() => setShowInitial(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="flag" size={18} color={theme.warning} />
+          <View style={styles.noticeText}>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>{t('initial.bannerTitle')}</Text>
+            <Text style={[styles.noticeSub, { color: theme.textSecondary }]} numberOfLines={2}>
               {t('initial.bannerText', { count: metersWithoutBaseline })}
             </Text>
           </View>
-          <TouchableOpacity
-            style={[styles.initialBtn, { backgroundColor: theme.warning }]}
-            onPress={() => setShowInitial(true)}
-            activeOpacity={0.85}
-          >
-            <Text style={[styles.initialBtnText, { color: INK_ON_BRIGHT }]}>{t('initial.bannerButton')}</Text>
-          </TouchableOpacity>
-        </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.warning} />
+        </TouchableOpacity>
       )}
 
-      {/* Заголовок списка счетчиков */}
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>
-          {t('dashboard.metersTitle')}
-        </Text>
-        <TouchableOpacity onPress={onNavigateToTariffs} style={styles.tariffLink}>
-          <Text style={[styles.tariffLinkText, { color: theme.primary }]}>
-            {t('dashboard.tariffsLink')}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={theme.primary} />
-        </TouchableOpacity>
-      </View>
+      <SectionHeader title={t('dashboard.metersTitle')} />
 
-      {/* Пустое состояние: у объекта нет счетчиков */}
-      {meters.length === 0 && (
-        <View style={[styles.emptyBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {meters.length === 0 ? (
+        <Card style={styles.emptyBox}>
           <Ionicons name="speedometer-outline" size={40} color={theme.textMuted} />
           <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('dashboard.emptyTitle')}</Text>
           <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
             {t('dashboard.emptyText', { property: activeProperty.name })}
           </Text>
-        </View>
+        </Card>
+      ) : (
+        <Card flush style={styles.listCard}>
+          {meters.map((meter, index) => (
+            <MeterRow
+              key={meter.id}
+              meter={meter}
+              latest={readings.find(r => r.meterId === meter.id)}
+              first={index === 0}
+              onPress={() => onNavigateToEntry(meter)}
+            />
+          ))}
+        </Card>
       )}
 
-      <View style={styles.meterGrid}>
-        {meters.map(meter => (
-          <MeterCard
-            key={meter.id}
-            meter={meter}
-            meterReadings={getMeterReadings(meter.id)}
-            onAddReading={onNavigateToEntry}
-          />
-        ))}
-      </View>
-
-      {/* Последние записи журнала */}
       {recentReadings.length > 0 && (
-        <View style={styles.recentSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>
-              {t('dashboard.recentTitle')}
-            </Text>
-            <TouchableOpacity onPress={onNavigateToHistory}>
-              <Text style={[styles.allHistoryLink, { color: theme.primary }]}>
-                {t('dashboard.allHistory')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.recentCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <>
+          <SectionHeader
+            title={t('dashboard.recentTitle')}
+            action={t('dashboard.allHistory')}
+            onAction={onNavigateToHistory}
+          />
+          <Card flush style={styles.listCard}>
             {recentReadings.map((r, idx) => {
               const meter = meters.find(m => m.id === r.meterId);
-              const isLast = idx === recentReadings.length - 1;
-              const unit = getMeterUnitLabel(r.meterType, t);
-
+              const color = meter?.color || theme.primary;
               return (
                 <View
                   key={r.id}
                   style={[
-                    styles.recentRow,
-                    !isLast && { borderBottomWidth: 1, borderBottomColor: theme.borderLight },
+                    styles.row,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.recentIcon,
-                      { backgroundColor: (meter?.color || theme.primary) + '20' },
-                    ]}
-                  >
-                    <Ionicons
-                      name={getMeterIcon(r.meterType) as any}
-                      size={18}
-                      color={meter?.color || theme.primary}
-                    />
-                  </View>
-
-                  <View style={styles.recentInfo}>
-                    <Text style={[styles.recentMeterName, { color: theme.text }]}>
+                  <IconTile icon={getMeterIcon(r.meterType) as IconName} color={color} size={38} />
+                  <View style={styles.rowMain}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
                       {meter ? resolveMeterName(meter, t) : r.meterType}
                     </Text>
-                    <Text style={[styles.recentDate, { color: theme.textSecondary }]}>
-                      {formatDate(r.date, t)} •{' '}
-                      {t('dashboard.readingPrefix', { value: formatNumber(r.reading) })}
+                    <Text style={[styles.rowSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {formatDate(r.date, t)} · +{formatNumber(r.consumption)} {getMeterUnitLabel(r.meterType, t)}
                     </Text>
                   </View>
-
-                  <View style={styles.recentCostCol}>
-                    <Text style={[styles.recentCost, { color: theme.text }]}>
-                      {formatCurrency(r.cost, settings.currency)}
-                    </Text>
-                    <Text style={[styles.recentConsumption, { color: theme.textSecondary }]}>
-                      +{formatNumber(r.consumption)} {unit}
-                    </Text>
-                  </View>
+                  <Text style={[styles.rowValue, { color: theme.text }]}>
+                    {formatCurrency(r.cost, settings.currency)}
+                  </Text>
                 </View>
               );
             })}
-          </View>
-        </View>
+          </Card>
+        </>
       )}
-
-      <View style={{ height: 40 }} />
 
       <InitialReadingsModal visible={showInitial} onClose={() => setShowInitial(false)} />
     </ScrollView>
+  );
+};
+
+interface MeterRowProps {
+  meter: Meter;
+  latest?: ReadingEntry;
+  first: boolean;
+  onPress: () => void;
+}
+
+/**
+ * Строка счетчика: текущее показание и статус месяца. Несданный счетчик
+ * сразу предлагает действие — «Kiritish».
+ */
+const MeterRow: React.FC<MeterRowProps> = ({ meter, latest, first, onPress }) => {
+  const { theme, t } = useApp();
+  const submitted = !!latest && latest.date.startsWith(getCurrentMonthKey());
+  const unit = getMeterUnitLabel(meter.type, t);
+
+  return (
+    <TouchableOpacity
+      style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <IconTile icon={getMeterIcon(meter.type) as IconName} color={meter.color} size={42} />
+      <View style={styles.rowMain}>
+        <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
+          {resolveMeterName(meter, t)}
+        </Text>
+        <Text style={[styles.rowSub, { color: theme.textSecondary }]} numberOfLines={1}>
+          <Text style={[styles.rowReading, { color: theme.text }]}>{formatNumber(meter.currentReading)}</Text>{' '}
+          {unit}
+          {meter.lastReadingDate ? ` · ${formatDate(meter.lastReadingDate, t)}` : ''}
+        </Text>
+      </View>
+      {submitted ? (
+        <View style={[styles.status, { backgroundColor: theme.success + '17' }]}>
+          <Ionicons name="checkmark" size={14} color={theme.success} />
+          <Text style={[styles.statusText, { color: theme.success }]}>{t('dashboard.entered')}</Text>
+        </View>
+      ) : (
+        <View style={[styles.status, { backgroundColor: theme.primary }]}>
+          <Ionicons name="add" size={14} color={theme.onPrimary} />
+          <Text style={[styles.statusText, { color: theme.onPrimary }]}>{t('dashboard.enterShort')}</Text>
+        </View>
+      )}
+    </TouchableOpacity>
   );
 };
 
@@ -174,75 +219,96 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    paddingBottom: 32,
+    paddingBottom: 40,
   },
-  initialBanner: {
+  services: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 20,
+  },
+  service: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderRadius: radius.xl,
+  },
+  serviceLabel: {
+    fontSize: fontSize.xs,
+    fontFamily: font.semibold,
+    textAlign: 'center',
+  },
+  notice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    borderRadius: radius.xl,
-    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: radius.lg,
     marginBottom: 20,
   },
-  initialIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initialText: {
+  noticeText: {
     flex: 1,
   },
-  initialTitle: {
+  noticeTitle: {
     fontSize: fontSize.sm,
     fontFamily: font.bold,
   },
-  initialSub: {
+  noticeSub: {
     fontSize: fontSize.xs,
     fontFamily: font.regular,
     lineHeight: 17,
     marginTop: 2,
   },
-  initialBtn: {
-    ...button.sm,
+  listCard: {
+    marginBottom: 22,
+    overflow: 'hidden',
   },
-  initialBtnText: {
-    ...buttonText.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  meterGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: fontSize.lg,
-    fontFamily: font.bold,
-  },
-  tariffLink: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
-  tariffLinkText: {
-    fontSize: fontSize.sm,
+  rowMain: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowTitle: {
+    fontSize: fontSize.md,
     fontFamily: font.semibold,
   },
+  rowSub: {
+    fontSize: fontSize.xs,
+    fontFamily: font.medium,
+    marginTop: 2,
+  },
+  rowReading: {
+    fontFamily: font.bold,
+  },
+  rowValue: {
+    fontSize: fontSize.sm,
+    fontFamily: font.bold,
+  },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+  },
+  statusText: {
+    fontSize: fontSize.xs,
+    fontFamily: font.bold,
+  },
   emptyBox: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    padding: 24,
     alignItems: 'center',
     gap: 6,
-    marginBottom: 14,
+    padding: 24,
+    marginBottom: 20,
   },
   emptyTitle: {
     fontSize: fontSize.md,
@@ -253,52 +319,5 @@ const styles = StyleSheet.create({
     fontFamily: font.regular,
     textAlign: 'center',
     lineHeight: 19,
-  },
-  recentSection: {},
-  allHistoryLink: {
-    fontSize: fontSize.sm,
-    fontFamily: font.semibold,
-  },
-  recentCard: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  recentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    gap: 12,
-  },
-  recentIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recentInfo: {
-    flex: 1,
-  },
-  recentMeterName: {
-    fontSize: fontSize.sm,
-    fontFamily: font.bold,
-  },
-  recentDate: {
-    fontSize: fontSize.xs,
-    fontFamily: font.regular,
-    marginTop: 2,
-  },
-  recentCostCol: {
-    alignItems: 'flex-end',
-  },
-  recentCost: {
-    fontSize: fontSize.sm,
-    fontFamily: font.extrabold,
-  },
-  recentConsumption: {
-    fontSize: fontSize.xs,
-    fontFamily: font.regular,
-    marginTop: 2,
   },
 });

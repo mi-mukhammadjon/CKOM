@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { font, fontSize, button, radius } from '../constants/theme';
 import { AppModal } from './AppModal';
+import { useCardStyle } from './ui';
 
 const APP_LOGO = require('../../assets/icon.png');
 
@@ -16,6 +17,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onOpenSettings, settingsOpen = false }) => {
   const { theme, isDark, activeProperty, properties, setActivePropertyId, updateSettings, t } = useApp();
   const [showPropertyPicker, setShowPropertyPicker] = useState(false);
+  const cardStyle = useCardStyle();
 
   // 0 — шестеренка, 1 — крестик; иконки сменяют друг друга с поворотом
   const morph = useRef(new Animated.Value(settingsOpen ? 1 : 0)).current;
@@ -64,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, settingsOpen = f
 
       <View style={styles.rightActions}>
         <TouchableOpacity
-          style={[styles.iconButton, { backgroundColor: theme.surfaceLight }]}
+          style={[styles.iconButton, cardStyle]}
           onPress={toggleTheme}
           activeOpacity={0.7}
           accessibilityLabel={t('header.toggleTheme')}
@@ -74,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, settingsOpen = f
 
         {onOpenSettings && (
           <TouchableOpacity
-            style={[styles.iconButton, { backgroundColor: theme.surfaceLight }]}
+            style={[styles.iconButton, cardStyle]}
             onPress={onOpenSettings}
             activeOpacity={0.7}
             accessibilityLabel={settingsOpen ? t('common.close') : t('header.openSettings')}
@@ -181,9 +183,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   logo: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   propertyButton: {
     flexShrink: 1,
@@ -209,6 +211,7 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     ...button.icon,
+    borderRadius: radius.pill,
   },
   // Обе иконки лежат друг на друге в центре кнопки
   morphIcon: {
